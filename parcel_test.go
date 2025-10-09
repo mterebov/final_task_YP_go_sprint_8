@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/assert"
 )
 
 var (
@@ -88,8 +89,8 @@ func TestSetAddress(t *testing.T) {
 	// check
 	// получите добавленную посылку и убедитесь, что адрес обновился
 	got, err := store.Get(id)
-	require.NoError(t, err)
-	require.Equal(t, newAddress, got.Address)
+	assert.NoError(t, err)
+	assert.Equal(t, newAddress, got.Address)
 }
 
 // TestSetStatus проверяет обновление статуса
@@ -117,8 +118,8 @@ func TestSetStatus(t *testing.T) {
 	// check
 	// получите добавленную посылку и убедитесь, что статус обновился
 	got, err := store.Get(id)
-	require.NoError(t, err)
-	require.Equal(t, newStatus, got.Status)
+	assert.NoError(t, err)
+	assert.Equal(t, newStatus, got.Status)
 }
 
 // TestGetByClient проверяет получение посылок по идентификатору клиента
@@ -160,21 +161,17 @@ func TestGetByClient(t *testing.T) {
 	// убедитесь в отсутствии ошибки
 	// убедитесь, что количество полученных посылок совпадает с количеством добавленных
 	storedParcels, err := store.GetByClient(client)
-	require.NoError(t, err)
-	require.Len(t, storedParcels, len(parcels))
+	assert.NoError(t, err)
+	assert.Len(t, storedParcels, len(parcels))
 
 	// check
 	for _, parcel := range storedParcels {
 		// в parcelMap лежат добавленные посылки, ключ - идентификатор посылки, значение - сама посылка
 		expected, ok := parcelMap[parcel.Number]
-		require.True(t, ok, "parcel with Number %d not found in parcelMap", parcel.Number)
+		assert.True(t, ok)
 		// убедитесь, что все посылки из storedParcels есть в parcelMap
 		// убедитесь, что значения полей полученных посылок заполнены верно
-		require.Equal(t, expected.Number, parcel.Number)
-		require.Equal(t, expected.CreatedAt, parcel.CreatedAt)
-		require.Equal(t, expected.Client, parcel.Client)
-		require.Equal(t, expected.Address, parcel.Address)
-		require.Equal(t, expected.Status, parcel.Status)
+		assert.Equal(t, expected, parcel)
 
 	}
 }

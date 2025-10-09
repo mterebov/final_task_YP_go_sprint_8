@@ -22,13 +22,13 @@ func (s ParcelStore) Add(p Parcel) (int, error) {
 	sql.Named("address", p.Address),
 	sql.Named("created_at", p.CreatedAt))
 	if err != nil {
-		fmt.Println(err)
+		// печатать не нужно ошибки - уже делается в main
 		return 0, err
 	}
 	// верните идентификатор последней добавленной записи
 	index, err := res.LastInsertId()
 	if err != nil {
-		fmt.Println(err)
+		// печатать не нужно ошибки - уже делается в main
 		return 0, err
 	}
 	return int(index), nil
@@ -41,9 +41,11 @@ func (s ParcelStore) Get(number int) (Parcel, error) {
     var p Parcel
     err := s.db.QueryRow("SELECT number, client, status, address, created_at FROM parcel WHERE number = :number",
     sql.Named("number", number)).Scan(&p.Number, &p.Client, &p.Status, &p.Address, &p.CreatedAt)
-    if err == sql.ErrNoRows {
-        return p, fmt.Errorf("посылка с номером %d не найдена", number)
-    }
+   	// тут не совсем ок
+	// лучше обработать ошибку отдельно и вернуть
+	if err != nil {
+        return Parcel{}, err
+	}
     return p, err
 }
 
@@ -58,7 +60,7 @@ func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
     rows, err := s.db.Query("SELECT number, client, status, address, created_at FROM parcel WHERE client = :client",
     sql.Named("client", client))
     if err != nil {
-        return nil, fmt.Errorf("query failed: %w", err)
+        return nil, err
     }
     defer rows.Close()
 
@@ -67,11 +69,16 @@ func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
         var p Parcel
         err := rows.Scan(&p.Number, &p.Client, &p.Status, &p.Address, &p.CreatedAt)
         if err != nil {
-			fmt.Println(err)
+			// печатать не нужно ошибки - уже делается в main
             return nil, err
         }
         parcels = append(parcels, p)
     }
+	// нужно еще ошибку из rows обработать
+	// http://go-database-sql.org/errors.html
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
     return parcels, nil
 }
 
@@ -90,9 +97,13 @@ func (s ParcelStore) SetAddress(number int, address string) error {
 	err := s.db.QueryRow(
     	"SELECT status FROM parcel WHERE number = :number",
     	sql.Named("number", number)).Scan(&status)
+	// нужно еще ошибку из rows обработать
+	// http://go-database-sql.org/errors.html
 	if err != nil {
-		fmt.Println(err)
-		return err
+		if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("посылка с номером %d не найдена", number)
+		}
+	return err
 	}
 	if status != ParcelStatusRegistered {
 		return badStatus
@@ -112,7 +123,7 @@ func (s ParcelStore) Delete(number int) error {
     	"SELECT status FROM parcel WHERE number = :number",
     	sql.Named("number", number)).Scan(&status)
 	if err != nil {
-		fmt.Println(err)
+		// печатать не нужно ошибки - уже делается в main
 		return err
 	}
 	if status != ParcelStatusRegistered {
