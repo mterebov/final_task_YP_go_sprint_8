@@ -118,16 +118,14 @@ func (s ParcelStore) Delete(number int) error {
 	// реализуйте удаление строки из таблицы parcel
 	// удалять строку можно только если значение статуса registered
 	var status string
-	badStatus := errors.New("невозможно удалить запись: значение статуса != registrated")
 	err := s.db.QueryRow(
     	"SELECT status FROM parcel WHERE number = :number",
     	sql.Named("number", number)).Scan(&status)
 	if err != nil {
-		// печатать не нужно ошибки - уже делается в main
-		return err
-	}
-	if status != ParcelStatusRegistered {
-		return badStatus
+		if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("посылка с номером %d не найдена", number)
+		}
+	return err
 	}
 	_, err = s.db.Exec("DELETE FROM parcel WHERE number = :number",
 	sql.Named("number", number))
