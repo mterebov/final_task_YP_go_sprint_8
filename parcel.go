@@ -3,7 +3,6 @@ package main
 import (
 	"database/sql"
 	"fmt"
-	"errors"
 )
 
 type ParcelStore struct {
@@ -89,45 +88,49 @@ func (s ParcelStore) SetStatus(number int, status string) error {
 	return err
 }
 
+//нужно сделать за один UPDATE, без дополнительного SELECT
+//запросы к бд дорогие - не нужно делать лишние когда не надо
 func (s ParcelStore) SetAddress(number int, address string) error {
 	// реализуйте обновление адреса в таблице parcel
 	// менять адрес можно только если значение статуса registered
-	var status string
-	badStatus := errors.New("невозможно обновить адрес: значение статуса != registrated")
-	err := s.db.QueryRow(
-    	"SELECT status FROM parcel WHERE number = :number",
-    	sql.Named("number", number)).Scan(&status)
-	// нужно еще ошибку из rows обработать
-	// http://go-database-sql.org/errors.html
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("посылка с номером %d не найдена", number)
-		}
-	return err
-	}
-	if status != ParcelStatusRegistered {
-		return badStatus
-	}
-	_, err = s.db.Exec("UPDATE parcel SET address = :address WHERE number = :number",
-	sql.Named("address", address),
-	sql.Named("number", number))
-	return err
+    res, err := s.db.Exec("UPDATE parcel SET address = :address WHERE number = :number AND status = :status",
+    sql.Named("address", address),
+    sql.Named("number", number),
+	sql.Named("status", ParcelStatusRegistered),
+    )
+    if err != nil {
+        return err
+    }
+    affected, err := res.RowsAffected()
+    if err != nil {
+        return err
+    }
+    if affected == 0 {
+        // либо статус не "registered", либо посылки с таким номером нет
+        return fmt.Errorf("невозможно обновить адрес: посылка не найдена или статус != %q", ParcelStatusRegistered)
+    }
+
+    return nil
 }
 
+//нужно сделать за один UPDATE, без дополнительного SELECT
+//запросы к бд дорогие - не нужно делать лишние когда не надо
 func (s ParcelStore) Delete(number int) error {
 	// реализуйте удаление строки из таблицы parcel
 	// удалять строку можно только если значение статуса registered
-	var status string
-	err := s.db.QueryRow(
-    	"SELECT status FROM parcel WHERE number = :number",
-    	sql.Named("number", number)).Scan(&status)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("посылка с номером %d не найдена", number)
-		}
-	return err
-	}
-	_, err = s.db.Exec("DELETE FROM parcel WHERE number = :number",
-	sql.Named("number", number))
-	return err
+	res, err := s.db.Exec("DELETE FROM parcel WHERE number = :number AND status = :status",
+        sql.Named("number", number),
+        sql.Named("status", ParcelStatusRegistered),
+    )
+    if err != nil {
+        return err
+    }
+    affected, err := res.RowsAffected()
+    if err != nil {
+        return err
+    }
+    if affected == 0 {
+        return fmt.Errorf("невозможно удалить: посылка не найдена или статус != %q", ParcelStatusRegistered)
+    }
+    return nil
 }
